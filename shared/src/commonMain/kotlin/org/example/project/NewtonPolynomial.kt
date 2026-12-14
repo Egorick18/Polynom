@@ -11,7 +11,6 @@ class NewtonPolynomial(vararg nodes: Point) {
         for (j in 1 until xNodes.size) {
             for (i in xNodes.size - 1 downTo j) {
                 val denominator = xNodes[i] - xNodes[i - j]
-                // Защита от деления на ноль, если две точки имеют одинаковый X
                 coefficients[i] = if (denominator != 0.0) {
                     (coefficients[i] - coefficients[i - 1]) / denominator
                 } else {

@@ -44,7 +44,6 @@ suspend fun calculateCoru(n: Int, xMin: Double, xMax: Double, method: RectMethod
         (0 until parts).map { w ->
             async(Dispatchers.Default) {
                 val i0 = w * perWorker
-                // ИСПРАВЛЕНО: используем min вместо minOf
                 val i1 = min(n, i0 + perWorker)
                 var localsum = 0.0
                 for (j in i0 until i1) {
