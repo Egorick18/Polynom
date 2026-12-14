@@ -30,9 +30,7 @@ fun App() {
     var yMin by remember { mutableStateOf(-10.0) }
     var yMax by remember { mutableStateOf(10.0) }
 
-    // Состояние для текстового поля (строка)
     var rectangleCountStr by remember { mutableStateOf("30") }
-    // Безопасное извлечение Int: если введено не число или пусто, берем 1. Максимум 1 000 000.
     val rectangleCount = rectangleCountStr.toIntOrNull()?.coerceIn(1, 1000000) ?: 1
 
     var method by remember { mutableStateOf(RectMethod.NONE) }
@@ -40,6 +38,8 @@ fun App() {
 
     var computeTime by remember { mutableStateOf(0L) }
     var resultMain by remember { mutableStateOf(0.0) }
+
+    var menuVisible by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
 
@@ -52,126 +52,11 @@ fun App() {
         polynomial?.let { darbou(it, xMin, xMax, rectangleCount) } ?: emptyList<Bound>()
     }
 
-    Row(modifier = Modifier.fillMaxSize()) {
-        // ===== Левая панель управления с прокруткой =====
-        Column(
-            modifier = Modifier
-                .width(260.dp)
-                .fillMaxHeight()
-                .background(Color(0xFFF5F5F5))
-                .padding(12.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text("Параметры", style = MaterialTheme.typography.titleMedium)
+    Box(modifier = Modifier.fillMaxSize()) {
 
-            // ЗАМЕНЕНО: Поле ввода вместо ползунка
-            Text("Количество прямоугольников (n)", fontSize = 14.sp)
-            OutlinedTextField(
-                value = rectangleCountStr,
-                onValueChange = { newValue ->
-                    // Разрешаем вводить только цифры или очищать поле
-                    if (newValue.all { it.isDigit() } || newValue.isEmpty()) {
-                        rectangleCountStr = newValue
-                    }
-                },
-                label = { Text("Введите n", fontSize = 12.sp) },
-                textStyle = TextStyle(fontSize = 14.sp),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Text("Используется: $rectangleCount", fontSize = 12.sp, color = Color.Gray)
-
-            Text("Метод интегрирования", fontSize = 14.sp)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                RectMethod.entries.forEach { m ->
-                    OutlinedButton(
-                        onClick = { method = m },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(if (method == m) "• ${m.label()}" else m.label())
-                    }
-                }
-            }
-
-            Text("Границы области", fontSize = 14.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedTextField(
-                    value = xMin.toString(),
-                    onValueChange = { it.toDoubleOrNull()?.let { v -> xMin = v } },
-                    label = { Text("xMin", fontSize = 10.sp) },
-                    textStyle = TextStyle(fontSize = 12.sp),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = xMax.toString(),
-                    onValueChange = { it.toDoubleOrNull()?.let { v -> xMax = v } },
-                    label = { Text("xMax", fontSize = 10.sp) },
-                    textStyle = TextStyle(fontSize = 12.sp),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedTextField(
-                    value = yMin.toString(),
-                    onValueChange = { it.toDoubleOrNull()?.let { v -> yMin = v } },
-                    label = { Text("yMin", fontSize = 10.sp) },
-                    textStyle = TextStyle(fontSize = 12.sp),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = yMax.toString(),
-                    onValueChange = { it.toDoubleOrNull()?.let { v -> yMax = v } },
-                    label = { Text("yMax", fontSize = 10.sp) },
-                    textStyle = TextStyle(fontSize = 12.sp),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Button(
-                onClick = { mathPoints.clear() },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Очистить точки") }
-
-            Button(
-                onClick = {
-                    scope.launch {
-                        val t0 = System.currentTimeMillis()
-                        resultMain = if (useCoroutines)
-                            calculateCoru(rectangleCount, xMin, xMax, method, polynomial)
-                        else
-                            calculateIntegral(rectangleCount, xMin, xMax, method, polynomial)
-                        computeTime = System.currentTimeMillis() - t0
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Вычислить") }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(
-                    checked = useCoroutines,
-                    onCheckedChange = { useCoroutines = it }
-                )
-                Text("Использовать корутины", fontSize = 14.sp)
-            }
-
-            HorizontalDivider()
-
-            Text("Интеграл: %.4f".format(resultMain), style = MaterialTheme.typography.titleMedium)
-            Text("Время: $computeTime мс", fontSize = 12.sp, color = Color.Gray)
-        }
-
-        // ===== Область графика =====
         Canvas(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
+                .fillMaxSize()
                 .background(Color.White)
                 .onPointerEvent(eventType = PointerEventType.Press) {
                     val offset = it.changes.first().position
@@ -214,6 +99,134 @@ fun App() {
                         end = functionScreenPoint(i + 1, sizeInfo, polynomial)
                     )
                 }
+            }
+        }
+
+        IconButton(
+            onClick = { menuVisible = !menuVisible },
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(8.dp)
+                .background(Color.White.copy(alpha = 0.9f), MaterialTheme.shapes.small)
+        ) {
+            Text(if (menuVisible) "✕" else "☰", style = MaterialTheme.typography.titleLarge)
+        }
+
+        if (menuVisible) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 56.dp, top = 8.dp, end = 16.dp, bottom = 16.dp)
+                    .width(300.dp)
+                    .background(Color.White.copy(alpha = 0.95f), MaterialTheme.shapes.medium)
+                    .padding(12.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Параметры", style = MaterialTheme.typography.titleMedium)
+
+                // Количество прямоугольников
+                Text("Количество прямоугольников (n)", fontSize = 13.sp)
+                OutlinedTextField(
+                    value = rectangleCountStr,
+                    onValueChange = { newValue ->
+                        if (newValue.all { it.isDigit() } || newValue.isEmpty()) {
+                            rectangleCountStr = newValue
+                        }
+                    },
+                    label = { Text("Введите n", fontSize = 12.sp) },
+                    textStyle = TextStyle(fontSize = 14.sp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text("Используется: $rectangleCount", fontSize = 11.sp, color = Color.Gray)
+
+                Text("Метод интегрирования", fontSize = 13.sp)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    RectMethod.entries.forEach { m ->
+                        OutlinedButton(
+                            onClick = { method = m },
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                if (method == m) "• ${m.label()}" else m.label(),
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
+
+                Text("Границы области", fontSize = 13.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(
+                        value = xMin.toString(),
+                        onValueChange = { it.toDoubleOrNull()?.let { v -> xMin = v } },
+                        label = { Text("xMin", fontSize = 10.sp) },
+                        textStyle = TextStyle(fontSize = 12.sp),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = xMax.toString(),
+                        onValueChange = { it.toDoubleOrNull()?.let { v -> xMax = v } },
+                        label = { Text("xMax", fontSize = 10.sp) },
+                        textStyle = TextStyle(fontSize = 12.sp),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(
+                        value = yMin.toString(),
+                        onValueChange = { it.toDoubleOrNull()?.let { v -> yMin = v } },
+                        label = { Text("yMin", fontSize = 10.sp) },
+                        textStyle = TextStyle(fontSize = 12.sp),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = yMax.toString(),
+                        onValueChange = { it.toDoubleOrNull()?.let { v -> yMax = v } },
+                        label = { Text("yMax", fontSize = 10.sp) },
+                        textStyle = TextStyle(fontSize = 12.sp),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Button(
+                    onClick = { mathPoints.clear() },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Очистить точки") }
+
+                Button(
+                    onClick = {
+                        scope.launch {
+                            val t0 = System.currentTimeMillis()
+                            resultMain = if (useCoroutines)
+                                calculateCoru(rectangleCount, xMin, xMax, method, polynomial)
+                            else
+                                calculateIntegral(rectangleCount, xMin, xMax, method, polynomial)
+                            computeTime = System.currentTimeMillis() - t0
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Вычислить") }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = useCoroutines,
+                        onCheckedChange = { useCoroutines = it }
+                    )
+                    Text("Использовать корутины", fontSize = 13.sp)
+                }
+
+                HorizontalDivider()
+
+                Text("Интеграл: %.4f".format(resultMain), style = MaterialTheme.typography.titleMedium)
+                Text("Время: $computeTime мс", fontSize = 12.sp, color = Color.Gray)
             }
         }
     }
